@@ -1,0 +1,56 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: k8s-resource-analyzer
+  namespace: default
+spec:
+  # Run every Monday at 9:00 AM UTC (weekly)
+  schedule: "0 9 * * 1"
+  timeZone: "Europe/Kyiv"
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels:
+            app: k8s-resource-analyzer
+        spec:
+          restartPolicy: OnFailure
+          serviceAccountName: k8s-resource-analyzer
+          containers:
+          - name: analyzer
+            image: your-registry/k8s-resource-analyzer:latest
+            imagePullPolicy: Always
+            args:
+              - "--prometheus-url"
+              - "http://prometheus-operated.monitoring.svc.cluster.local:9090"
+              - "--namespace"
+              - "default"
+              - "--workload-type"
+              - "deployment"
+              - "--days"
+              - "7"
+              - "--step"
+              - "5m"
+              - "--top"
+              - "5"
+              - "--min-cpu"
+              - "0.1"
+              - "--min-memory"
+              - "104857600"
+              # Uncomment to enable webhook/email notifications
+              # - "--webhook-url"
+              # - "https://your-webhook-endpoint.com/send-email"
+            resources:
+              requests:
+                cpu: 100m
+                memory: 256Mi
+              limits:
+                cpu: 500m
+                memory: 512Mi
+            env:
+              - name: PYTHONUNBUFFERED
+                value: "1"
